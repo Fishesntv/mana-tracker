@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#08090c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Mana Tracker</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Mana">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+  :root {
+    --bg: #08090c;
+    --text: #eef1f6;
+    --muted: #6b7280;
+    --hair: rgba(255,255,255,.07);
+
+    /* glossy mana colors: [core, light highlight, glow] */
+    --w-1:#fbf8ec; --w-2:#ffffff; --w-g:#e6dcb0; --w-ink:#3a3526;
+    --u-1:#2b8df0; --u-2:#7fc4ff; --u-g:#2b8df0; --u-ink:#fff;
+    --b-1:#4a4754; --b-2:#7a7686; --b-g:#7a6fa0; --b-ink:#fff;
+    --r-1:#e8483f; --r-2:#ff8a82; --r-g:#e8483f; --r-ink:#fff;
+    --g-1:#2faa5d; --g-2:#74e39a; --g-g:#2faa5d; --g-ink:#fff;
+    --c-1:#c3b59a; --c-2:#e7dcc6; --c-g:#c3b59a; --c-ink:#2a2419;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; margin: 0; }
+  html, body {
+    height: 100%;
+    background:
+      radial-gradient(120% 80% at 50% -10%, #12151c 0%, var(--bg) 55%) fixed;
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, system-ui, sans-serif;
+    overscroll-behavior: none; -webkit-user-select: none; user-select: none;
+  }
+  body {
+    display: flex; flex-direction: column; min-height: 100%;
+    padding: calc(env(safe-area-inset-top) + 6px) env(safe-area-inset-right)
+             calc(env(safe-area-inset-bottom) + 6px) env(safe-area-inset-left);
+    max-width: 540px; margin: 0 auto;
+  }
+
+  /* ---- Header ---- */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 22px 8px;
+  }
+  .total { display: flex; align-items: baseline; gap: 10px; }
+  .total .num {
+    font-size: 46px; font-weight: 700; line-height: .9;
+    letter-spacing: -.03em; font-variant-numeric: tabular-nums;
+    background: linear-gradient(180deg,#fff,#aeb6c4);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .total .lbl {
+    font-size: 10px; color: var(--muted); font-weight: 600;
+    text-transform: uppercase; letter-spacing: .18em; line-height: 1.25;
+  }
+  .deck {
+    font-size: 10px; color: var(--muted); font-weight: 700;
+    letter-spacing: .22em; text-transform: uppercase;
+    border: 1px solid var(--hair); border-radius: 999px; padding: 6px 12px;
+  }
+
+  /* ---- Grid ---- */
+  .grid {
+    flex: 1;
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 10px; padding: 8px 14px 12px; align-content: start;
+  }
+  .tile {
+    position: relative; cursor: pointer;
+    border-radius: 22px; padding: 18px 16px 16px;
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+    min-height: 130px;
+    background: linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,.012));
+    border: 1px solid var(--hair);
+    box-shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 10px 24px rgba(0,0,0,.35);
+    transition: transform .08s ease, box-shadow .25s ease, border-color .25s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tile:active { transform: scale(.965); }
+  /* active (non-zero) colored glow */
+  .tile.on { border-color: color-mix(in srgb, var(--glow) 45%, transparent); }
+  .tile.on { box-shadow: 0 0 0 1px color-mix(in srgb,var(--glow) 25%, transparent) inset,
+                         0 8px 30px color-mix(in srgb,var(--glow) 30%, transparent); }
+
+  /* glossy mana orb */
+  .pip {
+    width: 42px; height: 42px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 19px; color: var(--ink);
+    background:
+      radial-gradient(120% 120% at 32% 26%, var(--c2) 0%, var(--c1) 46%, color-mix(in srgb,var(--c1) 70%, #000) 100%);
+    box-shadow: 0 1px 1px rgba(255,255,255,.55) inset,
+                0 -3px 6px rgba(0,0,0,.35) inset,
+                0 3px 8px rgba(0,0,0,.4);
+    transition: transform .12s ease;
+  }
+  .tile.on .pip { transform: scale(1.04); }
+
+  .count {
+    font-size: 50px; font-weight: 700; line-height: 1;
+    letter-spacing: -.04em; font-variant-numeric: tabular-nums;
+    transition: color .2s ease, opacity .2s ease;
+  }
+  .count.zero { color: var(--muted); opacity: .35; }
+
+  .minus {
+    position: absolute; top: 12px; right: 12px;
+    width: 30px; height: 30px; border-radius: 50%;
+    background: transparent; border: 1px solid var(--hair);
+    color: var(--muted); font-size: 18px; font-weight: 600; line-height: 1;
+    display: flex; align-items: center; justify-content: center;
+    opacity: .5; transition: opacity .2s ease, background .15s ease;
+  }
+  .tile.on .minus { opacity: .9; }
+  .minus:active { background: rgba(255,255,255,.08); }
+
+  /* ---- Footer ---- */
+  footer {
+    display: flex; gap: 10px; padding: 6px 14px calc(10px + env(safe-area-inset-bottom));
+  }
+  button.bar {
+    flex: 1; border: 1px solid var(--hair); background: rgba(255,255,255,.025);
+    color: var(--text); border-radius: 16px; padding: 15px;
+    font-size: 13px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    transition: background .15s ease, transform .08s ease;
+  }
+  button.bar:active { transform: scale(.97); background: rgba(255,255,255,.06); }
+  button.bar.primary {
+    background: linear-gradient(180deg, rgba(120,170,255,.16), rgba(120,170,255,.06));
+    border-color: rgba(130,175,255,.35); color: #cfe0ff;
+  }
+  button.bar .dot { width:5px; height:5px; border-radius:50%; background: currentColor; opacity:.6; }
+</style>
+</head>
+<body>
+  <header>
+    <div class="total">
+      <span class="num" id="total">0</span>
+      <span class="lbl">mana<br>floating</span>
+    </div>
+    <div class="deck">Amulet&nbsp;Titan</div>
+  </header>
+
+  <main class="grid" id="grid"></main>
+
+  <footer>
+    <button class="bar" id="emptyBtn">Empty</button>
+    <button class="bar primary" id="turnBtn">New Turn</button>
+  </footer>
+
+<script>
+  // Order tuned for Amulet Titan: green & colorless first.
+  const COLORS = [
+    { k: 'G', name: 'Green' },
+    { k: 'C', name: 'Colorless' },
+    { k: 'U', name: 'Blue' },
+    { k: 'W', name: 'White' },
+    { k: 'B', name: 'Black' },
+    { k: 'R', name: 'Red' },
+  ];
+
+  const SAVE_KEY = 'mana-tracker-v1';
+  let pool = load();
+
+  function load() {
+    try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && typeof s === 'object') return s; } catch (e) {}
+    return Object.fromEntries(COLORS.map(c => [c.k, 0]));
+  }
+  function save() { localStorage.setItem(SAVE_KEY, JSON.stringify(pool)); }
+  function buzz(p) { if (navigator.vibrate) navigator.vibrate(p); }
+
+  const grid = document.getElementById('grid');
+  const totalEl = document.getElementById('total');
+  const tiles = {};
+
+  COLORS.forEach(c => {
+    const key = c.k.toLowerCase();
+    const tile = document.createElement('div');
+    tile.className = 'tile';
+    tile.style.setProperty('--c1', `var(--${key}-1)`);
+    tile.style.setProperty('--c2', `var(--${key}-2)`);
+    tile.style.setProperty('--glow', `var(--${key}-g)`);
+    tile.style.setProperty('--ink', `var(--${key}-ink)`);
+    tile.innerHTML = `
+      <div class="pip">${c.k}</div>
+      <div class="count zero" data-count>0</div>
+      <button class="minus" data-minus aria-label="remove ${c.name}">−</button>
+    `;
+    tile.addEventListener('click', () => add(c.k, 1));
+    tile.querySelector('[data-minus]').addEventListener('click', (e) => { e.stopPropagation(); add(c.k, -1); });
+    grid.appendChild(tile);
+    tiles[c.k] = tile;
+  });
+
+  function add(k, delta) {
+    const next = Math.max(0, (pool[k] || 0) + delta);
+    if (next === pool[k]) return;
+    pool[k] = next;
+    buzz(delta > 0 ? 11 : 7);
+    render(); save();
+  }
+
+  function render() {
+    let total = 0;
+    COLORS.forEach(c => {
+      const n = pool[c.k] || 0;
+      total += n;
+      const tile = tiles[c.k];
+      const el = tile.querySelector('[data-count]');
+      el.textContent = n;
+      el.classList.toggle('zero', n === 0);
+      tile.classList.toggle('on', n > 0);
+    });
+    totalEl.textContent = total;
+  }
+
+  function emptyPool() { COLORS.forEach(c => pool[c.k] = 0); render(); save(); }
+
+  document.getElementById('emptyBtn').addEventListener('click', () => { emptyPool(); buzz([7,28,7]); });
+  document.getElementById('turnBtn').addEventListener('click', () => { emptyPool(); buzz([10,40,18]); });
+  document.addEventListener('dblclick', e => e.preventDefault());
+
+  render();
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
+  }
+  // Ask the browser not to evict the cached app or saved pool under storage pressure.
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
+</script>
+</body>
+</html>
