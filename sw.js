@@ -1,10 +1,15 @@
 // Simple offline cache. Bump VERSION to force an update after editing files.
-const VERSION = 'mana-v3';
+const VERSION = 'mana-v8';
 const ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './icon.svg',
+  './symbols/G.svg',
+  './symbols/U.svg',
+  './symbols/B.svg',
+  './symbols/R.svg',
+  './symbols/C.svg',
   './icon-maskable.svg',
   './icon-192.png',
   './icon-512.png',
@@ -13,7 +18,7 @@ const ASSETS = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
